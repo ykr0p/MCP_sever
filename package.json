@@ -1,0 +1,44 @@
+{
+  "name": "remote-mcp-developer-server",
+  "version": "2.1.0",
+  "description": "One-command remote MCP server with an automatic HTTPS tunnel. Gives browser-only AI assistants (without an IDE or local access) full tools to read/write files, search code, and run terminal commands on your PC.",
+  "main": "start.js",
+  "bin": {
+    "mcp-dev-server": "./start.js",
+    "mcp-bridge": "./index.js",
+    "mcp-api": "./api-server.js"
+  },
+  "scripts": {
+    "start": "node start.js",
+    "dev": "node start.js",
+    "serve": "node start.js",
+    "bridge": "node index.js",
+    "api": "node api-server.js",
+    "test": "node test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ykr0p/MCP_sever.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ykr0p/MCP_sever/issues"
+  },
+  "homepage": "https://github.com/ykr0p/MCP_sever#readme",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "remote-mcp",
+    "streamable-http",
+    "ai-agent",
+    "browser-ai",
+    "developer-tools",
+    "https-tunnel"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "dotenv": "^16.4.7",
+    "eventsource": "^3.0.2",
+    "hostc": "^2.2.0"
+  }
+}

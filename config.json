@@ -1,0 +1,6 @@
+{
+  "endpoint": "https://example.com/sse",
+  "transport": "auto",
+  "authToken": "",
+  "headers": {}
+}

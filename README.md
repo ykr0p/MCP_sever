@@ -19,18 +19,20 @@ This project solves that in one command:
 
 ## Quick Start
 
-### 1. Install
+### Option A: Zero-clone 1-command run (if Node.js 22+ is installed)
+```bash
+npx --yes github:ykr0p/MCP_sever
+```
+
+### Option B: Clone & auto-install everything
 ```bash
 git clone https://github.com/ykr0p/MCP_sever.git
 cd MCP_sever
-npm install
 ```
 
-### 2. Run in one command
-```bash
-npm start
-```
-*(On Windows you can also double-click `start.bat`.)*
+* **Windows:** Double-click `start.bat` (or run `start.bat` in terminal). If Node.js 22+ or `node_modules` are missing, it installs them automatically via `winget` and `npm`.
+* **macOS / Linux:** Run `./start.sh`. If Node.js 22+ or `node_modules` are missing, it installs them automatically (via `brew` / `apt` / `dnf` / `apk`) and starts the server.
+* **Any OS with Node.js 22+:** Running `node start.js` or `npm start` directly will also auto-run `npm install` if `node_modules` is missing.
 
 You will see output like:
 ```text

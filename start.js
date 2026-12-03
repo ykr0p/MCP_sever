@@ -8,14 +8,50 @@
  * so browser-only AI agents can build and test projects on your machine.
  */
 
-require('dotenv').config();
-
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { spawn, exec, execFile } = require('child_process');
+const { spawn, exec, execFile, execFileSync } = require('child_process');
+
+/**
+ * Automatically installs npm dependencies if missing (e.g. fresh clone without npm install).
+ */
+function ensureDependencies() {
+  const required = ['@modelcontextprotocol/sdk/server/index.js', 'dotenv', 'hostc/package.json'];
+  const missing = required.some((pkg) => {
+    try {
+      require.resolve(pkg, { paths: [__dirname] });
+      return false;
+    } catch (_) {
+      return true;
+    }
+  });
+
+  if (!missing) return;
+
+  console.log('[Setup] Missing dependencies detected. Running "npm install" automatically...');
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  try {
+    execFileSync(npmCmd, ['install', '--no-audit', '--no-fund'], {
+      cwd: __dirname,
+      stdio: 'inherit',
+      shell: process.platform === 'win32'
+    });
+    console.log('[Setup] Dependencies installed successfully.\n');
+  } catch (err) {
+    console.error('[Setup] Automatic "npm install" failed:', err.message);
+    console.error('Please run "npm install" manually in:', __dirname);
+    process.exit(1);
+  }
+}
+
+if (require.main === module) {
+  ensureDependencies();
+}
+
+require('dotenv').config();
 
 const { Server } = require('@modelcontextprotocol/sdk/server/index.js');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
@@ -114,7 +150,10 @@ function getShellConfig() {
   if (process.platform === 'win32') {
     return { shell: 'powershell.exe' };
   }
-  return { shell: process.env.SHELL || '/bin/bash' };
+  if (process.env.SHELL) {
+    return { shell: process.env.SHELL };
+  }
+  return { shell: fs.existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh' };
 }
 
 function openTargetInBrowser(target) {
@@ -409,10 +448,11 @@ function createDeveloperApp(config = {}) {
 
       try {
         if (name === 'get_system_info') {
-          const [nodeVer, npmVer, pythonVer, gitVer] = await Promise.all([
+          const [nodeVer, npmVer, pythonVer, python3Ver, gitVer] = await Promise.all([
             checkBinaryVersion('node', ['-v']),
             checkBinaryVersion(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['-v']),
             checkBinaryVersion('python', ['--version']),
+            checkBinaryVersion('python3', ['--version']),
             checkBinaryVersion('git', ['--version'])
           ]);
           return {
@@ -428,7 +468,7 @@ function createDeveloperApp(config = {}) {
                 tools: {
                   node: nodeVer,
                   npm: npmVer,
-                  python: pythonVer,
+                  python: pythonVer || python3Ver,
                   git: gitVer
                 }
               }, null, 2)
@@ -1075,12 +1115,35 @@ function createDeveloperApp(config = {}) {
   return { httpServer, stopAllProcesses };
 }
 
+function saveCurrentUrl(endpointUrl) {
+  const candidates = [
+    path.join(__dirname, 'CURRENT_URL.txt'),
+    path.join(process.cwd(), 'CURRENT_URL.txt')
+  ];
+  for (const filePath of candidates) {
+    try {
+      fs.writeFileSync(filePath, endpointUrl, 'utf8');
+      return filePath;
+    } catch (_) {}
+  }
+  return null;
+}
+
+function checkNodeVersionForTunnel() {
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if (major < 22 || (major === 22 && minor < 1)) {
+    console.warn(`[Warning] Node.js ${process.versions.node} detected. The built-in HTTPS tunnel (hostc) requires Node.js >= 22.1.0.`);
+    console.warn('Please upgrade Node.js to v22+ (https://nodejs.org/) or run with --no-tunnel behind your own reverse proxy.');
+  }
+}
+
 function startHostcTunnel(port, authToken, workspaceDir, state) {
+  checkNodeVersionForTunnel();
   console.log('Connecting via Cloudflare-powered tunnel (hostc)...');
   let tunnelProcess;
   try {
-    const hostcPkgDir = path.dirname(require.resolve('hostc/package.json'));
-    const hostcPkg = require('hostc/package.json');
+    const hostcPkgDir = path.dirname(require.resolve('hostc/package.json', { paths: [__dirname] }));
+    const hostcPkg = require(path.join(hostcPkgDir, 'package.json'));
     const hostcBin = path.resolve(hostcPkgDir, hostcPkg.bin.hostc || hostcPkg.bin);
     tunnelProcess = spawn(process.execPath, [hostcBin, String(port)], { stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (_) {
@@ -1092,12 +1155,17 @@ function startHostcTunnel(port, authToken, workspaceDir, state) {
   }
   state.tunnelProcess = tunnelProcess;
 
+  tunnelProcess.stderr.on('data', (data) => {
+    const msg = data.toString().trim();
+    if (msg) console.error('[Tunnel]', msg);
+  });
+
   tunnelProcess.stdout.on('data', (data) => {
     const text = data.toString();
     const match = text.match(/https:\/\/[a-z0-9]+\.hostc\.app/);
     if (match) {
       const endpointUrl = `${match[0]}/mcp`;
-      fs.writeFileSync(path.join(__dirname, 'CURRENT_URL.txt'), endpointUrl, 'utf8');
+      const savedPath = saveCurrentUrl(endpointUrl);
 
       console.log(`
 ===================================================================
@@ -1114,7 +1182,7 @@ Workspace Sandbox:
   ${workspaceDir || 'Disabled (full PC access; pass --workspace <dir> to restrict)'}
 
 Saved URL file:
-  ${path.join(__dirname, 'CURRENT_URL.txt')}
+  ${savedPath || '(could not write file)'}
 
 Available tools:
   - get_system_info          - check OS, runtime versions, and workspace

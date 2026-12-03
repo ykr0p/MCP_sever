@@ -4,9 +4,13 @@
   "description": "One-command remote MCP server with an automatic HTTPS tunnel. Gives browser-only AI assistants (without an IDE or local access) full tools to read/write files, search code, and run terminal commands on your PC.",
   "main": "start.js",
   "bin": {
+    "remote-mcp-developer-server": "./start.js",
     "mcp-dev-server": "./start.js",
     "mcp-bridge": "./index.js",
     "mcp-api": "./api-server.js"
+  },
+  "engines": {
+    "node": ">=22.1.0"
   },
   "scripts": {
     "start": "node start.js",
